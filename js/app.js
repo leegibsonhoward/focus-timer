@@ -40,6 +40,11 @@ const DEFAULTS = {
     breakMinutes: 5,
 };
 
+const STORAGE_KEYS = {
+  workMinutes: "pomodoro.workMinutes",
+  breakMinutes: "pomodoro.breakMinutes",
+};
+
 let state = {
     mode: DEFAULTS.mode, // Step 4 uses only "work"
     status: "idle", // "idle" | "running" | "paused"
@@ -57,6 +62,24 @@ let intervalId = null;
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
 
+function saveSettingsToStorage() {
+  localStorage.setItem(STORAGE_KEYS.workMinutes, String(state.workMinutes));
+  localStorage.setItem(STORAGE_KEYS.breakMinutes, String(state.breakMinutes));
+}
+
+function loadSettingsFromStorage() {
+  const savedWork = parseInt(localStorage.getItem(STORAGE_KEYS.workMinutes), 10);
+  const savedBreak = parseInt(localStorage.getItem(STORAGE_KEYS.breakMinutes), 10);
+
+  // Clamp to keep storage safe even if values were tampered with
+  state.workMinutes = clampMinutes(savedWork, 1, 90, DEFAULTS.workMinutes);
+  state.breakMinutes = clampMinutes(savedBreak, 1, 30, DEFAULTS.breakMinutes);
+
+  // Sync inputs to loaded settings
+  workMinutesInput.value = state.workMinutes;
+  breakMinutesInput.value = state.breakMinutes;
+}
+
 function readSettingsFromInputs() {
   state.workMinutes = clampMinutes(parseInt(workMinutesInput.value, 10), 1, 90, DEFAULTS.workMinutes);
   state.breakMinutes = clampMinutes(parseInt(breakMinutesInput.value, 10), 1, 30, DEFAULTS.breakMinutes);
@@ -70,6 +93,7 @@ function applySettings() {
   if (state.status === "running") return;
 
   readSettingsFromInputs();
+  saveSettingsToStorage();
 
   // If not running, reflect the current mode's duration immediately
   loadDurationForCurrentMode();
@@ -244,9 +268,7 @@ settingsForm.addEventListener("submit", (e) => {
 /* Init                                                                       */
 /* -------------------------------------------------------------------------- */
 (function init() {
-    workMinutesInput.value = state.workMinutes;
-    breakMinutesInput.value = state.breakMinutes;
-
+    loadSettingsFromStorage();
     loadDurationForCurrentMode();
     render();
 })();
