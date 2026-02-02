@@ -84,7 +84,7 @@ function stopInterval() {
  * Update remaining time display + button states.
  */
 function render() {
-    modeLabelEl.textContent = "Work";
+  modeLabelEl.textContent = state.mode === "work" ? "Work" : "Break";
     timeDisplayEl.textContent = formatSeconds(state.remainingSeconds);
 
     const isRunning = state.status === "running";
@@ -109,12 +109,13 @@ function render() {
 }
 
 /**
- * Load the work duration into remainingSeconds.
- * Used on init and reset.
+ * Loads the appropriate duration (in seconds) based on the current mode.
  */
-function loadWorkDurationIntoTimer() {
-    state.remainingSeconds = state.workMinutes * 60;
+function loadDurationForCurrentMode() {
+  const minutes = state.mode === "work" ? state.workMinutes : state.breakMinutes;
+  state.remainingSeconds = minutes * 60;
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Timer engine                                                               */
@@ -123,14 +124,29 @@ function loadWorkDurationIntoTimer() {
 function tick() {
     state.remainingSeconds -= 1;
 
-    if (state.remainingSeconds <= 0) {
-        state.remainingSeconds = 0;
-        stopInterval();
-        state.status = "idle";
-        state.statusMessage = "Session complete. Nice work!";
-        render();
-        return;
+      if (state.remainingSeconds <= 0) {
+    state.remainingSeconds = 0;
+    stopInterval();
+    state.status = "idle";
+
+    // Switch modes when a session completes
+    const justFinished = state.mode;
+    state.mode = justFinished === "work" ? "break" : "work";
+
+    // Load the next session duration
+    loadDurationForCurrentMode();
+
+    // Message about what happened + what's next
+    if (justFinished === "work") {
+      state.statusMessage = "Work session complete. Time for a break!";
+    } else {
+      state.statusMessage = "Break complete. Back to work!";
     }
+
+    render();
+    return;
+  }
+
 
     render();
 }
@@ -140,7 +156,7 @@ function startTimer() {
 
     // If timer is at 00:00, reload from work duration before starting
     if (state.remainingSeconds === 0) {
-        loadWorkDurationIntoTimer();
+            loadDurationForCurrentMode();
     }
 
     state.status = "running";
@@ -187,7 +203,8 @@ function resetTimer() {
     workMinutesInput.value = state.workMinutes;
     breakMinutesInput.value = state.breakMinutes;
 
-    loadWorkDurationIntoTimer();
+    loadDurationForCurrentMode();
+    
     render();
 }
 
@@ -209,9 +226,11 @@ workMinutesInput.addEventListener("change", () => {
         DEFAULTS.workMinutes,
     );
     workMinutesInput.value = state.workMinutes;
+  // If we're in work mode (and not running), reflect new duration immediately
+  if (state.mode === "work") {
+    loadDurationForCurrentMode();
+  }
 
-    // If not running, reflect the new duration immediately
-    loadWorkDurationIntoTimer();
     render();
 });
 
@@ -225,6 +244,11 @@ breakMinutesInput.addEventListener("change", () => {
         DEFAULTS.breakMinutes,
     );
     breakMinutesInput.value = state.breakMinutes;
+    
+    // If we're in break mode (and not running), reflect new duration immediately
+    if (state.mode === "break") {
+        loadDurationForCurrentMode();
+    }
 
     // Break time isn’t used until Step 5, but we keep it validated.
     render();
@@ -237,6 +261,6 @@ breakMinutesInput.addEventListener("change", () => {
     workMinutesInput.value = state.workMinutes;
     breakMinutesInput.value = state.breakMinutes;
 
-    loadWorkDurationIntoTimer();
+    loadDurationForCurrentMode();
     render();
 })();
