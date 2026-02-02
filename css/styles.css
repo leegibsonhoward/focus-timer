@@ -194,6 +194,10 @@ input[type="number"] {
   font-size: 0.95rem;
 }
 
+.settings-actions {
+  margin-top: var(--space-3);
+}
+
 /* ==========================================================================
    Media queries (larger screens)
    Step 2: Keep it minimal—real layout changes come later.

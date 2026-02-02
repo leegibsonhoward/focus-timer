@@ -28,6 +28,9 @@ const resetBtn = document.getElementById("resetBtn");
 const workMinutesInput = document.getElementById("workMinutes");
 const breakMinutesInput = document.getElementById("breakMinutes");
 
+const settingsForm = document.getElementById("settingsForm");
+const applySettingsBtn = document.getElementById("applySettingsBtn");
+
 /* -------------------------------------------------------------------------- */
 /* State                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -53,6 +56,26 @@ let intervalId = null;
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
+
+function readSettingsFromInputs() {
+  state.workMinutes = clampMinutes(parseInt(workMinutesInput.value, 10), 1, 90, DEFAULTS.workMinutes);
+  state.breakMinutes = clampMinutes(parseInt(breakMinutesInput.value, 10), 1, 30, DEFAULTS.breakMinutes);
+
+  // Keep inputs synced to clamped values
+  workMinutesInput.value = state.workMinutes;
+  breakMinutesInput.value = state.breakMinutes;
+}
+
+function applySettings() {
+  if (state.status === "running") return;
+
+  readSettingsFromInputs();
+
+  // If not running, reflect the current mode's duration immediately
+  loadDurationForCurrentMode();
+  state.statusMessage = "Settings applied.";
+  render();
+}
 
 function clampMinutes(value, min, max, fallbackValue) {
     if (Number.isNaN(value)) return fallbackValue;
@@ -185,26 +208,12 @@ function resetTimer() {
     state.mode = "work";
     state.statusMessage = ""; // clear old messages
 
-    // Pull latest values from inputs (only editable when not running anyway)
-    state.workMinutes = clampMinutes(
-        parseInt(workMinutesInput.value, 10),
-        1,
-        90,
-        DEFAULTS.workMinutes,
-    );
-    state.breakMinutes = clampMinutes(
-        parseInt(breakMinutesInput.value, 10),
-        1,
-        30,
-        DEFAULTS.breakMinutes,
-    );
+    // Pull latest settings (only editable when not running anyway)
+    readSettingsFromInputs();
 
-    // Sync inputs (in case user cleared them)
-    workMinutesInput.value = state.workMinutes;
-    breakMinutesInput.value = state.breakMinutes;
-
+    // Reset should reload the current mode's duration
     loadDurationForCurrentMode();
-    
+
     render();
 }
 
@@ -218,40 +227,17 @@ resetBtn.addEventListener("click", resetTimer);
 
 workMinutesInput.addEventListener("change", () => {
     if (state.status === "running") return;
-
-    state.workMinutes = clampMinutes(
-        parseInt(workMinutesInput.value, 10),
-        1,
-        90,
-        DEFAULTS.workMinutes,
-    );
-    workMinutesInput.value = state.workMinutes;
-  // If we're in work mode (and not running), reflect new duration immediately
-  if (state.mode === "work") {
-    loadDurationForCurrentMode();
-  }
-
-    render();
+    applySettings();
 });
 
 breakMinutesInput.addEventListener("change", () => {
     if (state.status === "running") return;
+    applySettings();
+});
 
-    state.breakMinutes = clampMinutes(
-        parseInt(breakMinutesInput.value, 10),
-        1,
-        30,
-        DEFAULTS.breakMinutes,
-    );
-    breakMinutesInput.value = state.breakMinutes;
-    
-    // If we're in break mode (and not running), reflect new duration immediately
-    if (state.mode === "break") {
-        loadDurationForCurrentMode();
-    }
-
-    // Break time isn’t used until Step 5, but we keep it validated.
-    render();
+settingsForm.addEventListener("submit", (e) => {
+  e.preventDefault(); // prevents page refresh on Enter
+  applySettings();
 });
 
 /* -------------------------------------------------------------------------- */
