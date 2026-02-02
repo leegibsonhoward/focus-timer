@@ -1,12 +1,15 @@
 /**
- * Pomodoro Timer — Step 3 (UI state only)
- * --------------------------------------
- * Goal: Make controls feel real BEFORE implementing the countdown engine.
- * - Start: enters "running" state
- * - Pause: enters "paused" state
- * - Reset: returns to default "idle" state
+ * Pomodoro Timer — Step 4 (Real countdown: Work mode only)
+ * -------------------------------------------------------
+ * Adds a real countdown engine using setInterval:
+ * - Start begins counting down from the current remaining time
+ * - Pause stops the interval (preserves remaining time)
+ * - Reset returns to the configured work duration
+ * - On reaching 00:00 the timer stops and shows a completion message
  *
- * NOTE: No timer interval yet. The display stays at the default work time.
+ * NOTE:
+ * - Break mode switching is implemented in Step 5.
+ * - Settings are disabled while running.
  */
 
 "use strict";
@@ -29,135 +32,211 @@ const breakMinutesInput = document.getElementById("breakMinutes");
 /* State                                                                      */
 /* -------------------------------------------------------------------------- */
 const DEFAULTS = {
-  mode: "work",
-  workMinutes: 25,
-  breakMinutes: 5,
+    mode: "work",
+    workMinutes: 25,
+    breakMinutes: 5,
 };
 
 let state = {
-  mode: DEFAULTS.mode, // "work" | "break" (break is added in a later step)
-  status: "idle", // "idle" | "running" | "paused"
-  workMinutes: DEFAULTS.workMinutes,
-  breakMinutes: DEFAULTS.breakMinutes,
+    mode: DEFAULTS.mode, // Step 4 uses only "work"
+    status: "idle", // "idle" | "running" | "paused"
+    workMinutes: DEFAULTS.workMinutes,
+    breakMinutes: DEFAULTS.breakMinutes,
+
+    // Countdown engine:
+    remainingSeconds: DEFAULTS.workMinutes * 60,
+    statusMessage: "",
 };
+
+let intervalId = null;
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Formats minutes as a mm:ss string (e.g., 25 -> "25:00")
- * For Step 3 we only need minute display.
- */
-function formatMinutes(minutes) {
-  const mm = String(minutes).padStart(2, "0");
-  return `${mm}:00`;
+function clampMinutes(value, min, max, fallbackValue) {
+    if (Number.isNaN(value)) return fallbackValue;
+    return Math.min(max, Math.max(min, value));
 }
 
 /**
- * Updates the UI to reflect current state.
- * This ensures buttons and labels are always consistent.
+ * Format seconds as mm:ss.
+ * Example: 65 -> "01:05"
+ */
+function formatSeconds(totalSeconds) {
+    const safe = Math.max(0, totalSeconds);
+    const mm = String(Math.floor(safe / 60)).padStart(2, "0");
+    const ss = String(safe % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+}
+
+/**
+ * Ensure only one interval is running.
+ */
+function stopInterval() {
+    if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+    }
+}
+
+/**
+ * Update remaining time display + button states.
  */
 function render() {
-  // Mode label
-  modeLabelEl.textContent = state.mode === "work" ? "Work" : "Break";
+    modeLabelEl.textContent = "Work";
+    timeDisplayEl.textContent = formatSeconds(state.remainingSeconds);
 
-  // Display is not counting down yet; show current work minutes.
-  // In Step 4 we'll render remaining seconds instead.
-  timeDisplayEl.textContent = formatMinutes(state.workMinutes);
+    const isRunning = state.status === "running";
+    startBtn.disabled = isRunning;
+    pauseBtn.disabled = !isRunning;
+    resetBtn.disabled = false;
 
-  // Button enable/disable rules
-  const isRunning = state.status === "running";
-  const isPaused = state.status === "paused";
+    // Disable settings while running (simple, predictable behavior)
+    workMinutesInput.disabled = isRunning;
+    breakMinutesInput.disabled = isRunning;
 
-  startBtn.disabled = isRunning; // can start when idle or paused
-  pauseBtn.disabled = !isRunning; // can pause only while running
-  resetBtn.disabled = false; // always available
+    // Status text is driven by state.statusMessage
+  statusTextEl.textContent = state.statusMessage;
 
-  // Settings: disable while running (simple rule; refined later)
-  const settingsDisabled = isRunning;
-  workMinutesInput.disabled = settingsDisabled;
-  breakMinutesInput.disabled = settingsDisabled;
+  // Default messages (used only if no custom message is set)
+  if (!state.statusMessage) {
+    if (state.status === "idle") statusTextEl.textContent = "";
+    if (state.status === "running") statusTextEl.textContent = "Running…";
+    if (state.status === "paused") statusTextEl.textContent = "Paused.";
+  }
 
-  // Status messaging
-  if (state.status === "idle") statusTextEl.textContent = "";
-  if (state.status === "running") statusTextEl.textContent = "Running…";
-  if (state.status === "paused") statusTextEl.textContent = "Paused.";
+}
+
+/**
+ * Load the work duration into remainingSeconds.
+ * Used on init and reset.
+ */
+function loadWorkDurationIntoTimer() {
+    state.remainingSeconds = state.workMinutes * 60;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Timer engine                                                               */
+/* -------------------------------------------------------------------------- */
+
+function tick() {
+    state.remainingSeconds -= 1;
+
+    if (state.remainingSeconds <= 0) {
+        state.remainingSeconds = 0;
+        stopInterval();
+        state.status = "idle";
+        state.statusMessage = "Session complete. Nice work!";
+        render();
+        return;
+    }
+
+    render();
+}
+
+function startTimer() {
+    if (state.status === "running") return;
+
+    // If timer is at 00:00, reload from work duration before starting
+    if (state.remainingSeconds === 0) {
+        loadWorkDurationIntoTimer();
+    }
+
+    state.status = "running";
+    state.statusMessage = ""; // clear old messages
+
+    stopInterval(); // safety: prevents duplicate intervals
+    intervalId = setInterval(tick, 1000);
+
+    render();
+}
+
+function pauseTimer() {
+    if (state.status !== "running") return;
+
+    stopInterval();
+    state.status = "paused";
+    state.statusMessage = ""; // clear old messages
+
+    render();
+}
+
+function resetTimer() {
+
+    stopInterval();
+    state.status = "idle";
+    state.mode = "work";
+    state.statusMessage = ""; // clear old messages
+
+    // Pull latest values from inputs (only editable when not running anyway)
+    state.workMinutes = clampMinutes(
+        parseInt(workMinutesInput.value, 10),
+        1,
+        90,
+        DEFAULTS.workMinutes,
+    );
+    state.breakMinutes = clampMinutes(
+        parseInt(breakMinutesInput.value, 10),
+        1,
+        30,
+        DEFAULTS.breakMinutes,
+    );
+
+    // Sync inputs (in case user cleared them)
+    workMinutesInput.value = state.workMinutes;
+    breakMinutesInput.value = state.breakMinutes;
+
+    loadWorkDurationIntoTimer();
+    render();
 }
 
 /* -------------------------------------------------------------------------- */
 /* Events                                                                     */
 /* -------------------------------------------------------------------------- */
 
-startBtn.addEventListener("click", () => {
-  // In Step 4 this will also start the countdown interval.
-  state.status = "running";
-  render();
-});
+startBtn.addEventListener("click", startTimer);
+pauseBtn.addEventListener("click", pauseTimer);
+resetBtn.addEventListener("click", resetTimer);
 
-pauseBtn.addEventListener("click", () => {
-  // In Step 4 this will pause the countdown interval.
-  state.status = "paused";
-  render();
-});
-
-resetBtn.addEventListener("click", () => {
-  // In Step 4 this will also reset remaining time.
-  state.status = "idle";
-  state.mode = DEFAULTS.mode;
-
-  // Pull settings from inputs (if user changed them while not running)
-  state.workMinutes = clampMinutes(parseInt(workMinutesInput.value, 10), 1, 90, DEFAULTS.workMinutes);
-  state.breakMinutes = clampMinutes(parseInt(breakMinutesInput.value, 10), 1, 30, DEFAULTS.breakMinutes);
-
-  // Sync inputs (in case they were blank or invalid)
-  workMinutesInput.value = state.workMinutes;
-  breakMinutesInput.value = state.breakMinutes;
-
-  render();
-});
-
-/**
- * Keep state in sync when user changes duration inputs.
- * For Step 3 we apply immediately only when not running.
- */
 workMinutesInput.addEventListener("change", () => {
-  if (state.status === "running") return;
+    if (state.status === "running") return;
 
-  state.workMinutes = clampMinutes(parseInt(workMinutesInput.value, 10), 1, 90, DEFAULTS.workMinutes);
-  workMinutesInput.value = state.workMinutes;
-  render();
+    state.workMinutes = clampMinutes(
+        parseInt(workMinutesInput.value, 10),
+        1,
+        90,
+        DEFAULTS.workMinutes,
+    );
+    workMinutesInput.value = state.workMinutes;
+
+    // If not running, reflect the new duration immediately
+    loadWorkDurationIntoTimer();
+    render();
 });
 
 breakMinutesInput.addEventListener("change", () => {
-  if (state.status === "running") return;
+    if (state.status === "running") return;
 
-  state.breakMinutes = clampMinutes(parseInt(breakMinutesInput.value, 10), 1, 30, DEFAULTS.breakMinutes);
-  breakMinutesInput.value = state.breakMinutes;
-  // We don't show break time yet, but we keep the value ready.
-  render();
+    state.breakMinutes = clampMinutes(
+        parseInt(breakMinutesInput.value, 10),
+        1,
+        30,
+        DEFAULTS.breakMinutes,
+    );
+    breakMinutesInput.value = state.breakMinutes;
+
+    // Break time isn’t used until Step 5, but we keep it validated.
+    render();
 });
 
 /* -------------------------------------------------------------------------- */
-/* Validation                                                                  */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Clamps a numeric minute value into a range.
- * Falls back to fallbackValue if the input is NaN.
- */
-function clampMinutes(value, min, max, fallbackValue) {
-  if (Number.isNaN(value)) return fallbackValue;
-  return Math.min(max, Math.max(min, value));
-}
-
-/* -------------------------------------------------------------------------- */
-/* Init                                                                        */
+/* Init                                                                       */
 /* -------------------------------------------------------------------------- */
 (function init() {
-  // Initialize inputs
-  workMinutesInput.value = state.workMinutes;
-  breakMinutesInput.value = state.breakMinutes;
+    workMinutesInput.value = state.workMinutes;
+    breakMinutesInput.value = state.breakMinutes;
 
-  render();
+    loadWorkDurationIntoTimer();
+    render();
 })();
