@@ -210,7 +210,7 @@ function render() {
     const modeText = state.mode === "work" ? "Work" : "Break";
     document.title = `${formatSeconds(state.remainingSeconds)} • ${modeText}`;
   } else {
-    document.title = "Pomodoro Timer";
+    document.title = "Focus Timer";
   }
 
 
