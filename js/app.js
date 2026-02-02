@@ -62,6 +62,12 @@ let intervalId = null;
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
 
+function isTypingInInput() {
+  const el = document.activeElement;
+  if (!el) return false;
+  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
+}
+
 function saveSettingsToStorage() {
   localStorage.setItem(STORAGE_KEYS.workMinutes, String(state.workMinutes));
   localStorage.setItem(STORAGE_KEYS.breakMinutes, String(state.breakMinutes));
@@ -135,6 +141,9 @@ function render() {
     timeDisplayEl.textContent = formatSeconds(state.remainingSeconds);
 
     const isRunning = state.status === "running";
+    // Start button label adapts to state
+  if (state.status === "paused") startBtn.textContent = "Resume";
+  else startBtn.textContent = "Start";
     startBtn.disabled = isRunning;
     pauseBtn.disabled = !isRunning;
     resetBtn.disabled = false;
@@ -152,6 +161,15 @@ function render() {
     if (state.status === "running") statusTextEl.textContent = "Running…";
     if (state.status === "paused") statusTextEl.textContent = "Paused.";
   }
+
+    // Update tab title while running (nice UX)
+  if (state.status === "running") {
+    const modeText = state.mode === "work" ? "Work" : "Break";
+    document.title = `${formatSeconds(state.remainingSeconds)} • ${modeText}`;
+  } else {
+    document.title = "Pomodoro Timer";
+  }
+
 
 }
 
@@ -244,6 +262,22 @@ function resetTimer() {
 /* -------------------------------------------------------------------------- */
 /* Events                                                                     */
 /* -------------------------------------------------------------------------- */
+
+document.addEventListener("keydown", (e) => {
+  if (isTypingInInput()) return;
+
+  // Space toggles start/pause
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (state.status === "running") pauseTimer();
+    else startTimer();
+  }
+
+  // R resets
+  if (e.key.toLowerCase() === "r") {
+    resetTimer();
+  }
+});
 
 startBtn.addEventListener("click", startTimer);
 pauseBtn.addEventListener("click", pauseTimer);
