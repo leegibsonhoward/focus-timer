@@ -173,6 +173,11 @@ legend {
   margin-top: var(--space-3);
 }
 
+.field-inline {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
 label {
   color: var(--muted);
   font-weight: 600;

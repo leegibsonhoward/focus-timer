@@ -17,6 +17,9 @@
 /* -------------------------------------------------------------------------- */
 /* DOM references                                                             */
 /* -------------------------------------------------------------------------- */
+
+const soundEnabledInput = document.getElementById("soundEnabled");
+
 const modeLabelEl = document.getElementById("modeLabel");
 const timeDisplayEl = document.getElementById("timeDisplay");
 const statusTextEl = document.getElementById("statusText");
@@ -43,6 +46,8 @@ const DEFAULTS = {
 const STORAGE_KEYS = {
   workMinutes: "pomodoro.workMinutes",
   breakMinutes: "pomodoro.breakMinutes",
+  soundEnabled: "pomodoro.soundEnabled",
+
 };
 
 let state = {
@@ -54,6 +59,7 @@ let state = {
     // Countdown engine:
     remainingSeconds: DEFAULTS.workMinutes * 60,
     statusMessage: "",
+    soundEnabled: true
 };
 
 let intervalId = null;
@@ -61,6 +67,33 @@ let intervalId = null;
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
+
+function playChime() {
+  if (!state.soundEnabled) return;
+
+  // Simple beep using Web Audio API (no external files needed)
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return; // very old browsers
+
+  const ctx = new AudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = "sine";
+  osc.frequency.value = 880; // A5
+  gain.gain.value = 0.05;
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start();
+
+  // short beep
+  setTimeout(() => {
+    osc.stop();
+    ctx.close();
+  }, 180);
+}
 
 function isTypingInInput() {
   const el = document.activeElement;
@@ -71,11 +104,19 @@ function isTypingInInput() {
 function saveSettingsToStorage() {
   localStorage.setItem(STORAGE_KEYS.workMinutes, String(state.workMinutes));
   localStorage.setItem(STORAGE_KEYS.breakMinutes, String(state.breakMinutes));
+  localStorage.setItem(STORAGE_KEYS.soundEnabled, String(state.soundEnabled));
+
 }
 
 function loadSettingsFromStorage() {
   const savedWork = parseInt(localStorage.getItem(STORAGE_KEYS.workMinutes), 10);
   const savedBreak = parseInt(localStorage.getItem(STORAGE_KEYS.breakMinutes), 10);
+  const savedSound = localStorage.getItem(STORAGE_KEYS.soundEnabled);
+
+  // default to true if missing
+  state.soundEnabled = savedSound === null ? true : savedSound === "true";
+  soundEnabledInput.checked = state.soundEnabled;
+
 
   // Clamp to keep storage safe even if values were tampered with
   state.workMinutes = clampMinutes(savedWork, 1, 90, DEFAULTS.workMinutes);
@@ -93,6 +134,8 @@ function readSettingsFromInputs() {
   // Keep inputs synced to clamped values
   workMinutesInput.value = state.workMinutes;
   breakMinutesInput.value = state.breakMinutes;
+  state.soundEnabled = soundEnabledInput.checked;
+
 }
 
 function applySettings() {
@@ -207,6 +250,8 @@ function tick() {
     } else {
       state.statusMessage = "Break complete. Back to work!";
     }
+        playChime();
+
 
     render();
     return;
@@ -262,6 +307,11 @@ function resetTimer() {
 /* -------------------------------------------------------------------------- */
 /* Events                                                                     */
 /* -------------------------------------------------------------------------- */
+
+soundEnabledInput.addEventListener("change", () => {
+  if (state.status === "running") return;
+  applySettings(); // reads checkbox + saves it
+});
 
 document.addEventListener("keydown", (e) => {
   if (isTypingInInput()) return;
