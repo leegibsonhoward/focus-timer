@@ -56,6 +56,11 @@ p {
   padding: var(--space-4) var(--space-3);
 }
 
+.layout {
+  display: grid;
+  gap: var(--space-4);
+}
+
 /* ---------- Header / Footer ---------- */
 header {
   border-bottom: 1px solid var(--border);
@@ -88,10 +93,6 @@ footer {
   border-radius: var(--radius);
   padding: var(--space-4);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-}
-
-.card + .card {
-  margin-top: var(--space-4);
 }
 
 .card-title {
@@ -203,12 +204,21 @@ input[type="number"] {
    Step 2: Keep it minimal—real layout changes come later.
    ========================================================================== */
 
-@media (min-width: 900px) {
+   @media (min-width: 900px) {
   .container {
-    width: min(100%, 900px);
+    width: min(100%, 980px);
+  }
+
+  .layout {
+    grid-template-columns: 1.2fr 0.8fr;
+    align-items: start;
   }
 
   .time {
-    font-size: 3.5rem;
+    font-size: 3.75rem;
+  }
+
+  .card {
+    padding: var(--space-5);
   }
 }
